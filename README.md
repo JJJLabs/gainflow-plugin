@@ -3,7 +3,7 @@
 Official plugin for [Gainflow](https://gainflow.ai): hard-to-get web data for AI agents. It bundles
 Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can:
 
-- read current prices, stock, listings and auctions straight from a site, including bot-protected and JavaScript pages such as Allegro, Amazon, Walmart and Zillow (`scrape_url`)
+- read current prices, stock, listings and auctions straight from a store or marketplace page, including JavaScript pages and PDFs (`scrape_url`)
 - search the web, then read the pages that matter (`search_web`, `map_site`, `create_batch`, `create_crawl`)
 - find local businesses with phone, email and website (`search_businesses`, `enrich_business`)
 - look up official company records and financial statements in national registries (`search_registry_companies`, `get_registry_company`)

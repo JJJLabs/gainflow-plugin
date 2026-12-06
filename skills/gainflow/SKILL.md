@@ -1,6 +1,6 @@
 ---
 name: gainflow
-description: "Use Gainflow when the user needs live web data that ordinary browsing cannot get: current prices, stock, listings and auctions on marketplaces such as Allegro, Amazon, Walmart and Zillow, bot-protected or JavaScript pages, X posts and PDFs, local businesses with phone and email, official company registry records and financial statements, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
+description: "Use Gainflow when the user needs live web data: current prices, stock and listings read from store and marketplace pages, JavaScript pages and PDFs, local businesses with phone and email, official company registry records and financial statements, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
 ---
 
 # Gainflow
@@ -16,8 +16,8 @@ Gainflow delivers hard-to-get web data to builders and AI agents through a singl
 
 ## Pick the tool by the job
 
-- **Current facts that live on a page** (prices, stock, listings, auctions, posts, reviews, tables, contact details), or any URL the user gives: `scrape_url`. It opens bot-protected and JavaScript sites itself, such as Allegro, Amazon, Walmart, Zillow and X.
-- **Marketplace or catalog questions** ("cheapest...", "auctions ending today", "homes under $400k"): scrape the site's own search results URL with `scrape_url`, for example `https://allegro.pl/listing?string=koszulka%20nike` or `https://www.amazon.com/s?k=usb+c+hub`, instead of searching the web. Open single offers with `scrape_url` when you need their details.
+- **Current facts that live on a page** (prices, stock, listings, auctions, posts, reviews, tables, contact details), or any URL the user gives: `scrape_url`. It renders JavaScript pages in a browser when needed and reads PDFs.
+- **Store, marketplace or catalog questions** ("cheapest...", "auctions ending today", "homes under $400k"): read the site's own search results page with `scrape_url` (its search URL with the user's query) instead of searching the web. Open single offers with `scrape_url` when you need their details.
 - **Finding which pages exist** (articles, docs, company sites, news): `search_web`, then `scrape_url` the results that matter. Search snippets can be days or months old, so never answer price, stock, availability or "right now" questions from snippets alone.
 - **Every URL on one site:** `map_site`. **Many known URLs:** `create_batch`, then `get_batch`. **A whole site or section by following links:** `create_crawl`, then `get_crawl`.
 - **Local businesses with phone, email and website** ("dentists in Austin with email"): `search_businesses`, then `get_business`; `enrich_business` confirms contacts on the business's own website.
@@ -138,7 +138,7 @@ For async code use `async with AsyncGainflowClient() as gf: await gf.scrape(...)
 2. **Narrow `/v1/search` with `category`** - `research` keeps results to papers (arXiv, Nature, PubMed, Semantic Scholar, IEEE, ACM, ScienceDirect, bioRxiv), `developer` to code and docs (GitHub, Stack Overflow, MDN, npm, PyPI, docs.rs, pkg.go.dev), `news` defaults `freshness` to `month`, and `pdf` adds `filetype:pdf` to the query. Your own `include_domains` or `freshness` override the preset, and the search still costs `2` credits.
 3. **Pass `zdr: true`** for sensitive URLs or queries so Gainflow skips all caching and retention.
 4. **Prefer CSS `parse`, `include_selectors`, and `exclude_selectors` over LLM `extract`** when page structure is known - CSS operations cost `0` extra credits and run deterministically in milliseconds.
-5. **Use `render_js: true` only for JS-heavy SPAs, `wait_for_selector`, `actions`, or `screenshot` (`screenshot_full_page`)** - plain `POST /v1/scrape` already auto-escalates when an empty SPA shell or anti-bot challenge is detected.
+5. **Use `render_js: true` only for JS-heavy SPAs, `wait_for_selector`, `actions`, or `screenshot` (`screenshot_full_page`)** - plain `POST /v1/scrape` already switches to a browser when a page comes back as an empty JavaScript shell.
 6. **Choose `country: "PL"` or `"US"`** when geo-localized content matters.
 7. **Use `/v1/batches` or `/v1/crawl` for >5 pages** instead of sequential `/v1/scrape` loops, and paginate large results with `next_cursor`.
 8. **Handle `RFC 9457` errors (`application/problem+json`)**: check `code` (`UNAUTHORIZED`, `FORBIDDEN`, `FREE_STEALTH_LIMIT_REACHED`, `SITE_NOT_SUPPORTED`, `INSUFFICIENT_CREDITS`, `RATE_LIMITED`, `VALIDATION_ERROR`, `CONFLICT`, `UPSTREAM_FAILED`) and honor `Retry-After` on `429`/`503`.
