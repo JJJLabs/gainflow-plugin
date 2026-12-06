@@ -1,6 +1,6 @@
 ---
 name: gainflow
-description: "Use Gainflow to fetch structured web data for AI agents and applications: scrape JS/SPA pages or PDFs to clean Markdown, metadata, images, and JSON, search the live web, look up brand profiles (logos, colors, fonts), map and crawl sites, run large async batches, monitor website changes with HMAC webhooks, and search or enrich local businesses. Use whenever the user integrates Gainflow, asks for web scraping, web search, brand lookup, page monitoring, crawling, structured extraction, or calls https://api.gainflow.ai or https://mcp.gainflow.ai/mcp."
+description: "Use Gainflow when the user needs live web data that ordinary browsing cannot get: current prices, stock, listings and auctions on marketplaces such as Allegro, Amazon, Walmart and Zillow, bot-protected or JavaScript pages, X posts and PDFs, local businesses with phone and email, official company registry records and financial statements, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
 ---
 
 # Gainflow
@@ -13,6 +13,18 @@ Gainflow delivers hard-to-get web data to builders and AI agents through a singl
 - **API Base URL:** `https://api.gainflow.ai`
 - **Hosted Logo CDN (Clearbit drop-in):** `https://img.gainflow.ai/{domain}` (free with attribution to `https://gainflow.ai`; attribution-free on paid plans starting at $19/mo)
 - **Hosted MCP Server (Streamable HTTP, OAuth 2.1 + Bearer):** `https://mcp.gainflow.ai/mcp` (listed in the official MCP Registry as `ai.gainflow/mcp`)
+
+## Pick the tool by the job
+
+- **Current facts that live on a page** (prices, stock, listings, auctions, posts, reviews, tables, contact details), or any URL the user gives: `scrape_url`. It opens bot-protected and JavaScript sites itself, such as Allegro, Amazon, Walmart, Zillow and X.
+- **Marketplace or catalog questions** ("cheapest...", "auctions ending today", "homes under $400k"): scrape the site's own search results URL with `scrape_url`, for example `https://allegro.pl/listing?string=koszulka%20nike` or `https://www.amazon.com/s?k=usb+c+hub`, instead of searching the web. Open single offers with `scrape_url` when you need their details.
+- **Finding which pages exist** (articles, docs, company sites, news): `search_web`, then `scrape_url` the results that matter. Search snippets can be days or months old, so never answer price, stock, availability or "right now" questions from snippets alone.
+- **Every URL on one site:** `map_site`. **Many known URLs:** `create_batch`, then `get_batch`. **A whole site or section by following links:** `create_crawl`, then `get_crawl`.
+- **Local businesses with phone, email and website** ("dentists in Austin with email"): `search_businesses`, then `get_business`; `enrich_business` confirms contacts on the business's own website.
+- **Official company data** (registry or tax number, financial statements, officers): `search_registry_companies`, then `get_registry_company`.
+- **Logos, brand colors, fonts, DESIGN.md, KYB and MCC codes:** `lookup_brand`, or `lookup_brands_batch` for up to 25 domains.
+- **Watching a page and reporting what changes:** `list_monitor_recipes` and `resolve_monitor_recipe` for ready setups, `preview_monitor_page` to choose what to watch, `create_monitor` to start. The tools that manage a monitor take it the way the user names it (`monitor: "python.org downloads"`) or by `monitor_id`; a delete named in words shows the monitor first and deletes only after the user confirms.
+- **Credits and plan:** `get_account_balance`. **Past charges:** `get_account_usage`.
 
 ## 1. Authentication
 
@@ -38,7 +50,7 @@ Connect Claude Code, Grok Build, Codex, OpenCode, or ChatGPT directly to `https:
 claude mcp add --transport http gainflow https://mcp.gainflow.ai/mcp
 ```
 
-### Hosted MCP Tools (26 tools)
+### Hosted MCP Tools (28 tools)
 
 | Tool                                                                                     | Purpose                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,6 +64,7 @@ claude mcp add --transport http gainflow https://mcp.gainflow.ai/mcp
 | `run_monitor` / `list_monitor_events`                                                    | Trigger an immediate on-demand monitor check and inspect recorded diff history                                                                                                                 |
 | `preview_monitor_page` / `list_monitor_recipes` / `resolve_monitor_recipe`               | Preview a page with its watchable elements (1 credit, 2 with Stealth), list the 10 ready monitor setups, and turn a site, @handle or owner/repo into watch URLs with a monthly credit estimate |
 | `search_businesses` / `get_business` / `enrich_business`                                 | Search local businesses (PostGIS radius, status, rating, reviews) and enrich website contacts                                                                                                  |
+| `search_registry_companies` / `get_registry_company`                                     | Official company records (PL KRS, UK Companies House, FR SIRENE, US SEC EDGAR and IRS) with financial statements and officers                                                                  |
 | `get_account_balance` / `get_account_usage`                                              | Inspect remaining credits and ledger history                                                                                                                                                   |
 
 ## 3. Official SDKs (TypeScript & Python)
@@ -128,7 +141,7 @@ For async code use `async with AsyncGainflowClient() as gf: await gf.scrape(...)
 5. **Use `render_js: true` only for JS-heavy SPAs, `wait_for_selector`, `actions`, or `screenshot` (`screenshot_full_page`)** - plain `POST /v1/scrape` already auto-escalates when an empty SPA shell or anti-bot challenge is detected.
 6. **Choose `country: "PL"` or `"US"`** when geo-localized content matters.
 7. **Use `/v1/batches` or `/v1/crawl` for >5 pages** instead of sequential `/v1/scrape` loops, and paginate large results with `next_cursor`.
-8. **Handle `RFC 9457` errors (`application/problem+json`)**: check `code` (`UNAUTHORIZED`, `FORBIDDEN`, `INSUFFICIENT_CREDITS`, `RATE_LIMITED`, `VALIDATION_ERROR`, `CONFLICT`, `UPSTREAM_FAILED`) and honor `Retry-After` on `429`/`503`.
+8. **Handle `RFC 9457` errors (`application/problem+json`)**: check `code` (`UNAUTHORIZED`, `FORBIDDEN`, `FREE_STEALTH_LIMIT_REACHED`, `SITE_NOT_SUPPORTED`, `INSUFFICIENT_CREDITS`, `RATE_LIMITED`, `VALIDATION_ERROR`, `CONFLICT`, `UPSTREAM_FAILED`) and honor `Retry-After` on `429`/`503`.
 
 ## 5. Verifying Webhook Signatures
 

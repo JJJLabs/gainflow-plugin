@@ -3,12 +3,15 @@
 Official plugin for [Gainflow](https://gainflow.ai): hard-to-get web data for AI agents. It bundles
 Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can:
 
-- scrape a page or PDF to clean Markdown, metadata or JSON (`scrape_url`, `map_site`, `create_batch`, `create_crawl`)
-- search the live web (`search_web`)
+- read current prices, stock, listings and auctions straight from a site, including bot-protected and JavaScript pages such as Allegro, Amazon, Walmart and Zillow (`scrape_url`)
+- search the web, then read the pages that matter (`search_web`, `map_site`, `create_batch`, `create_crawl`)
+- find local businesses with phone, email and website (`search_businesses`, `enrich_business`)
+- look up official company records and financial statements in national registries (`search_registry_companies`, `get_registry_company`)
 - pull a brand's logos, colors, fonts and a ready-to-paste `DESIGN.md` styleguide for any domain, with an optional merchant KYB/MCC audit (`lookup_brand`, `lookup_brands_batch`)
-- watch pages for changes and read the change history (`create_monitor`, `list_monitor_events` and related tools)
+- watch pages for changes and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `delete_monitor` and related tools)
 
-26 tools in total; every tool declares `readOnlyHint`, `destructiveHint` and `openWorldHint`.
+28 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
+`destructiveHint` and `openWorldHint`.
 Full list: [docs.gainflow.ai/mcp-tools](https://docs.gainflow.ai/mcp-tools).
 
 ## Install
