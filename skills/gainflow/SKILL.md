@@ -1,6 +1,6 @@
 ---
 name: gainflow
-description: "Use Gainflow when the user needs live web data: current prices, stock and listings read from store and marketplace pages, JavaScript pages and PDFs, local businesses with phone and email, official company registry records and financial statements, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
+description: "Use Gainflow when the user needs live web data: current prices, stock and listings read from store and marketplace pages, JavaScript pages and PDFs, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
 ---
 
 # Gainflow
@@ -20,8 +20,6 @@ Gainflow delivers hard-to-get web data to builders and AI agents through a singl
 - **Store, marketplace or catalog questions** ("cheapest...", "auctions ending today", "homes under $400k"): read the site's own search results page with `scrape_url` (its search URL with the user's query) instead of searching the web. Open single offers with `scrape_url` when you need their details.
 - **Finding which pages exist** (articles, docs, company sites, news): `search_web`, then `scrape_url` the results that matter. Search snippets can be days or months old, so never answer price, stock, availability or "right now" questions from snippets alone.
 - **Every URL on one site:** `map_site`. **Many known URLs:** `create_batch`, then `get_batch`. **A whole site or section by following links:** `create_crawl`, then `get_crawl`.
-- **Local businesses with phone, email and website** ("dentists in Austin with email"): `search_businesses`, then `get_business`; `enrich_business` confirms contacts on the business's own website.
-- **Official company data** (registry or tax number, financial statements, officers): `search_registry_companies`, then `get_registry_company`.
 - **Logos, brand colors, fonts, DESIGN.md, KYB and MCC codes:** `lookup_brand`, or `lookup_brands_batch` for up to 25 domains.
 - **Watching a page and reporting what changes:** `list_monitor_recipes` and `resolve_monitor_recipe` for ready setups, `preview_monitor_page` to choose what to watch, `create_monitor` to start. The tools that manage a monitor take it the way the user names it (`monitor: "python.org downloads"`) or by `monitor_id`; a delete named in words shows the monitor first and deletes only after the user confirms.
 - **Credits and plan:** `get_account_balance`. **Past charges:** `get_account_usage`.
@@ -39,7 +37,7 @@ curl -sS https://api.gainflow.ai/v1/account/balance \
   -H "Authorization: Bearer $GAINFLOW_API_KEY"
 ```
 
-Pass `Idempotency-Key: <unique-id>` on paid `POST` endpoints (`/v1/scrape`, `/v1/map`, `/v1/search`, `/v1/brands/lookup`, `/v1/businesses/search`, `/v1/businesses/{id}/enrich`) to safely retry without double-charging credits (24 h window; reusing a key with a different payload returns `409 CONFLICT`). Paid endpoints also return `meta.credits_remaining` and the `X-Credits-Remaining` header.
+Pass `Idempotency-Key: <unique-id>` on paid `POST` endpoints (`/v1/scrape`, `/v1/map`, `/v1/search`, `/v1/brands/lookup`) to safely retry without double-charging credits (24 h window; reusing a key with a different payload returns `409 CONFLICT`). Paid endpoints also return `meta.credits_remaining` and the `X-Credits-Remaining` header.
 
 ## 2. Connect via MCP (fastest for AI assistants)
 
@@ -50,7 +48,7 @@ Connect Claude Code, Grok Build, Codex, OpenCode, or ChatGPT directly to `https:
 claude mcp add --transport http gainflow https://mcp.gainflow.ai/mcp
 ```
 
-### Hosted MCP Tools (34 tools)
+### Hosted MCP Tools (23 tools)
 
 | Tool                                                                                     | Purpose                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -63,10 +61,6 @@ claude mcp add --transport http gainflow https://mcp.gainflow.ai/mcp
 | `create_monitor` / `list_monitors` / `get_monitor` / `update_monitor` / `delete_monitor` | Manage scheduled website monitors (`text`, CSS `json`, or `semantic` prompt diffs)                                                                                                             |
 | `run_monitor` / `list_monitor_events`                                                    | Trigger an immediate on-demand monitor check and inspect recorded diff history                                                                                                                 |
 | `preview_monitor_page` / `list_monitor_recipes` / `resolve_monitor_recipe`               | Preview a page with its watchable elements (1 credit, 2 with Stealth), list the 10 ready monitor setups, and turn a site, @handle or owner/repo into watch URLs with a monthly credit estimate |
-| `search_businesses` / `get_business` / `enrich_business`                                 | Search local businesses (PostGIS radius, status, rating, reviews) and enrich website contacts                                                                                                  |
-| `search_registry_companies` / `get_registry_company` / `search_registry_events`          | Official company records (PL KRS, UK Companies House, FR SIRENE, US SEC EDGAR and IRS), financials, officers, and daily registry change events                                                 |
-| `search_jobs` / `get_company_signals`                                                    | Live hiring signals from company ATS boards and job boards, tech mentions, SaaS tools seen in DNS, and registry records                                                                        |
-| `create_signal_watch` / `list_signal_watches` / `delete_signal_watch`                    | Manage ongoing hiring signal watches delivered to webhooks, email, or Telegram                                                                                                                 |
 | `get_account_balance` / `get_account_usage`                                              | Inspect remaining credits and ledger history                                                                                                                                                   |
 
 ## 3. Official SDKs (TypeScript & Python)
@@ -131,7 +125,6 @@ For async code use `async with AsyncGainflowClient() as gf: await gf.scrape(...)
 | Crawl a website recursively                           | `POST /v1/crawl` -> `GET /v1/crawls/{crawl_id}?cursor=`                                     | Async with `max_pages`, `max_depth`, `include_paths`, `exclude_paths`, `allow_subdomains`, `ignore_query_parameters`, cursor-paginated pages                                                                                                                                                                                  |
 | Watch a page for changes                              | `POST /v1/monitors`, `GET/PATCH/DELETE /{id}`, `POST /{id}/run`, `GET /{id}/events`         | `interval_sec` 300-604800, `diff_mode: "text" \| "json" \| "semantic"`, `render_js`, `name`, `prompt`, on-demand `/run`                                                                                                                                                                                                       |
 | Receive push notifications                            | `POST /v1/webhooks` -> `GET /v1/webhooks/{webhook_id}/deliveries`                           | Signed `X-Gainflow-Signature: t=<ts>,v1=<hex>` (HMAC-SHA256), 7 retries over 24 h                                                                                                                                                                                                                                             |
-| Local businesses search & enrich                      | `POST /v1/businesses/search`, `GET /v1/businesses/{id}`, `POST /v1/businesses/{id}/enrich`  | `1` credit search (PostGIS radius, `status`, `min_reviews`, `sort_by`, `postal_code`), `+2` credits live website contact enrichment (`emails`, `sources`)                                                                                                                                                                     |
 | Balance, usage, results, billing                      | `GET /v1/account/balance`, `/usage`, `/results/{id}`, `/billing/summary`, `/billing/prices` | `0` credits                                                                                                                                                                                                                                                                                                                   |
 
 ### Best Practices for Agents

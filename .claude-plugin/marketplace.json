@@ -9,7 +9,7 @@
     {
       "name": "gainflow",
       "source": "./",
-      "description": "Live web data for AI agents through Gainflow's hosted MCP server: store and marketplace listings, JavaScript pages and PDFs, live search, local businesses, official company records, brand styleguides and DESIGN.md, KYB/MCC audits and page monitors."
+      "description": "Live web data for AI agents through Gainflow's hosted MCP server: store and marketplace listings, JavaScript pages and PDFs, live search, brand styleguides and DESIGN.md, KYB/MCC audits and page monitors."
     }
   ]
 }
