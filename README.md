@@ -6,7 +6,7 @@ Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can
 - read current prices, stock, listings and auctions straight from a store or marketplace page, including JavaScript pages and PDFs (`scrape_url`)
 - search the web, then read the pages that matter (`search_web`, `map_site`, `create_batch`, `create_crawl`)
 - pull a brand's logos, colors, fonts and a ready-to-paste `DESIGN.md` styleguide for any domain, with an optional merchant KYB/MCC audit (`lookup_brand`, `lookup_brands_batch`)
-- watch pages for changes and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `delete_monitor` and related tools)
+- watch chosen parts of a page (a price, a release, a status) with an alert rule, send alerts to the email addresses, Telegram chats or webhooks set up in the Gainflow console, and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `update_monitor`, `delete_monitor` and related tools)
 
 23 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
 `destructiveHint` and `openWorldHint`.
