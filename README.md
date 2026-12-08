@@ -10,7 +10,7 @@ Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can
 - pull a brand's logos, colors, fonts and a ready-to-paste `DESIGN.md` styleguide for any domain, with an optional merchant KYB/MCC audit (`lookup_brand`, `lookup_brands_batch`)
 - watch pages for changes and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `delete_monitor` and related tools)
 
-28 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
+34 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
 `destructiveHint` and `openWorldHint`.
 Full list: [docs.gainflow.ai/mcp-tools](https://docs.gainflow.ai/mcp-tools).
 
