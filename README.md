@@ -1,5 +1,7 @@
 # Gainflow plugin
 
+For the latest installation instructions, see [gainflow-ai/gainflow-plugin](https://github.com/gainflow-ai/gainflow-plugin#install).
+
 Official plugin for [Gainflow](https://gainflow.ai): hard-to-get web data for AI agents. It bundles
 Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can:
 
@@ -11,6 +13,8 @@ Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can
 23 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
 `destructiveHint` and `openWorldHint`.
 Full list: [docs.gainflow.ai/mcp-tools](https://docs.gainflow.ai/mcp-tools).
+
+Want to see what the agent gets before connecting it? [Compare a web page with its Markdown](https://gainflow.ai/tools/website-to-markdown) or [preview a company logo by domain](https://gainflow.ai/tools/logo-api). For a recurring task, the [price alert guide](https://docs.gainflow.ai/guides/price-change-webhook) shows how to test the rule before starting a monitor.
 
 ## Install
 
