@@ -1,159 +1,308 @@
 ---
 name: gainflow
-description: "Use Gainflow when the user needs live web data: current prices, stock and listings read from store and marketplace pages, JavaScript pages and PDFs, brand logos, colors, fonts and DESIGN.md, KYB and MCC checks, or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
+description: "Use Gainflow when the user needs live web data: a page or PDF as Markdown or JSON (JavaScript apps included), current prices, stock and listings read from store and marketplace pages, web search, site maps and crawls, brand logos, colors, fonts and DESIGN.md, merchant classification from a domain (KYB, MCC and NAICS 2022), or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
+license: MIT
+metadata:
+  author: gainflow
+  version: "2.4"
+  last_verified: "2026-12-21"
 ---
 
 # Gainflow
 
-Gainflow delivers hard-to-get web data to builders and AI agents through a single REST API (`https://api.gainflow.ai`), official TypeScript and Python SDKs, webhooks, and a hosted MCP server (`https://mcp.gainflow.ai/mcp`).
+Gainflow reads public web pages as they are right now and returns clean Markdown or JSON, looks up a company's brand kit and KYB codes from its domain, searches the web, maps and crawls sites, and watches pages for changes. One account works over REST, the TypeScript and Python SDKs, webhooks and a hosted MCP server.
 
-- **Docs:** https://docs.gainflow.ai
-- **OpenAPI:** `https://api.gainflow.ai/openapi.json` (also `https://api.gainflow.ai/openapi.yaml`)
-- **Pricing:** `https://gainflow.ai/pricing`; live plans and packs at `GET https://api.gainflow.ai/v1/billing/prices` (no key)
-- **API Base URL:** `https://api.gainflow.ai`
-- **Hosted Logo CDN (Clearbit drop-in):** `https://img.gainflow.ai/{domain}` (free with attribution to `https://gainflow.ai`; attribution-free on paid plans starting at $19/mo)
-- **Hosted MCP Server (Streamable HTTP, OAuth 2.1 + Bearer):** `https://mcp.gainflow.ai/mcp` (listed in the official MCP Registry as `ai.gainflow/mcp`)
+- **REST API:** `https://api.gainflow.ai` (Bearer API key `gf_live_...`)
+- **MCP server:** `https://mcp.gainflow.ai/mcp` (Streamable HTTP, OAuth sign-in or the same Bearer key; `ai.gainflow/mcp` in the official MCP Registry)
+- **Contract:** `https://api.gainflow.ai/openapi.json` is the authority for paths, parameters and response fields. When this skill and the OpenAPI disagree, trust the OpenAPI.
+- **Docs:** `https://docs.gainflow.ai` (index for agents: `https://docs.gainflow.ai/llms.txt`)
+- **Live prices, no key:** `GET https://api.gainflow.ai/v1/billing/prices`
 
-## Pick the tool by the job
+## First result after connecting
 
-- **Current facts that live on a page** (prices, stock, listings, auctions, posts, reviews, tables, contact details), or any URL the user gives: `scrape_url`. It renders JavaScript pages in a browser when needed and reads PDFs.
-- **Store, marketplace or catalog questions** ("cheapest...", "auctions ending today", "homes under $400k"): read the site's own search results page with `scrape_url` (its search URL with the user's query) instead of searching the web. Open single offers with `scrape_url` when you need their details.
-- **Finding which pages exist** (articles, docs, company sites, news): `search_web`, then `scrape_url` the results that matter. Search snippets can be days or months old, so never answer price, stock, availability or "right now" questions from snippets alone.
-- **Every URL on one site:** `map_site`. **Many known URLs:** `create_batch`, then `get_batch`. **A whole site or section by following links:** `create_crawl`, then `get_crawl`.
-- **Logos, brand colors, fonts, DESIGN.md, KYB and MCC codes:** `lookup_brand`, or `lookup_brands_batch` for up to 25 domains.
-- **Watching a page and reporting what changes:** `list_monitor_recipes` and `resolve_monitor_recipe` for ready setups, `preview_monitor_page` to choose what to watch, `create_monitor` to start. The tools that manage a monitor take it the way the user names it (`monitor: "python.org downloads"`) or by `monitor_id`; a delete named in words shows the monitor first and deletes only after the user confirms.
-- **Where alerts and job results go:** pass `destination_ids` (webhooks, email addresses, Telegram chats from `GET /v1/destinations`) when creating a monitor, crawl or batch. Destinations are set up in the console or over REST, not through MCP tools.
-- **Credits and plan:** `get_account_balance`. **Past charges:** `get_account_usage`.
+When asked how to start, offer one task on a public URL the user chooses. Clients with MCP prompts can open these by name. Other clients can use the tools directly. Do not run a demo on connection.
 
-## 1. Authentication
+- `get_logo` uses `lookup_brand` to find available logo files and their source. Label fallbacks.
+- `brand_kit` uses `lookup_brand` with `include: ["styleguide"]` for logo links, hex colors by role and fonts.
+- `design_system` uses `lookup_brand` with `format: "design_md"` to show the design system as a fenced DESIGN.md reference without changing files.
+- `kyb_review` uses `lookup_brand` with `include: ["kyb"]` for a preliminary business review. Show identity, domain age, policies, risk flags and missing evidence. Leave decisions to a human.
+- `compare_plans` uses `scrape_url` to show a pricing table with a source link and unknowns marked.
+- `preview_price_alert` uses `create_monitor` with `dry_run: true` to show current values and estimated credits. Wait for approval before saving.
+- `classify_merchant` uses `lookup_brand` with `include: ["kyb"]` for suggested MCC and NAICS 2022 codes and a supporting quote. These estimates come from the website.
 
-All API endpoints accept either an API key (`gf_live_*`) or a WorkOS OAuth 2.1 JWT in the `Authorization` header:
+## Get access
 
-```bash
-export GAINFLOW_API_KEY="gf_live_..."
-```
+Pick the first row that matches:
+
+| Situation                                                    | Do this                                                                                           |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Gainflow MCP tools (`scrape_url` ...) are in your tools      | Use them. The server signs the user in with OAuth in the browser; no key is needed.               |
+| `GAINFLOW_API_KEY` is set                                    | Send `Authorization: Bearer $GAINFLOW_API_KEY`. Check it with the free `GET /v1/account/balance`. |
+| No key, and the task needs the API or code that will ship    | Follow the authorized setup steps below.                                                          |
+| The user wants Gainflow in Claude, ChatGPT or a coding agent | Connect the MCP server: `https://docs.gainflow.ai/connect-ai-apps`.                               |
+
+To get a key at `https://app.gainflow.ai/api-keys` (1,000 free credits a month, no card):
+
+1. With explicit permission to create an account and key, an authorized inbox and secure storage, choose **Sign up**, enter the email, then **Continue with email code**. Enter the code only on that sign-up screen. Otherwise, or for human verification, pause for the user.
+2. Check the active account. Console keys have all API scopes. If that exceeds permission, stop. Choose **Create API key**, name it, then **Create key**. Save it securely as `GAINFLOW_API_KEY`. Never ask for a key in chat.
+3. Run only the requested task. For web search, send `POST /v1/search` with the user's query and check `data.results` for relevant URLs.
+
+Every data endpoint needs a key or an OAuth sign-in. Only the price list, the OpenAPI document and the docs answer without one. The hosted Logo CDN (`https://img.gainflow.ai/{domain}?token=gf_pub_...`) takes your free publishable token from `https://app.gainflow.ai/api-keys` (100,000 requests/mo free with attribution, up to 25M/mo on paid plans, 0 credits; brand API responses include it automatically).
+
+### Keep the key secret
+
+- Read it from `GAINFLOW_API_KEY` or a secret store. Never print it, log it, commit it, put it in a URL or ship it in browser or mobile code: call Gainflow from a server.
+- Never send it to any host other than `api.gainflow.ai` and `mcp.gainflow.ai`, and never pass it to a page you scrape.
+- Every official SDK (TypeScript, Python, Go) reads `GAINFLOW_API_KEY` on its own.
 
 ```bash
 curl -sS https://api.gainflow.ai/v1/account/balance \
   -H "Authorization: Bearer $GAINFLOW_API_KEY"
 ```
 
-Pass `Idempotency-Key: <unique-id>` on paid `POST` endpoints (`/v1/scrape`, `/v1/map`, `/v1/search`, `/v1/brands/lookup`) to safely retry without double-charging credits (24 h window; reusing a key with a different payload returns `409 CONFLICT`). Paid endpoints also return `meta.credits_remaining` and the `X-Credits-Remaining` header.
+## Pick the call by the job
 
-## 2. Connect via MCP (fastest for AI assistants)
+Choose the narrowest call that returns what the task needs. REST paths are on `https://api.gainflow.ai` and docs paths on `https://docs.gainflow.ai`. A row that lists only options adds them to the nearest call above it, and the MCP tool takes the same option names.
 
-Connect Claude Code, Grok Build, Codex, OpenCode, or ChatGPT directly to `https://mcp.gainflow.ai/mcp` (supports browser OAuth 2.1 or `Authorization: Bearer $GAINFLOW_API_KEY`):
+| Task                                                        | REST call or option                                                                                                                                                                | MCP tool                                         | Docs                     |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
+| One page or PDF as Markdown                                 | `POST /v1/scrape` `{"url", "formats": ["markdown"]}`                                                                                                                               | `scrape_url`                                     | `/features/scrape`       |
+| HTML, links, images or a screenshot of a page               | `formats`: `html`, `raw_html`, `links`, `images`, `screenshot`                                                                                                                     | `scrape_url`                                     | `/features/scrape`       |
+| Known CSS selectors to JSON fields (no extra cost)          | `parse: {"price": ".price"}`                                                                                                                                                       | `scrape_url`                                     | `/features/scrape`       |
+| Fields described in words or a JSON Schema (+4 credits)     | `extract: {"prompt", "schema"}`                                                                                                                                                    | `scrape_url`                                     | `/features/scrape`       |
+| Main text only, or only some parts of a page                | `only_main_content` (default `true`), `include_selectors`, `exclude_selectors`                                                                                                     | `scrape_url`                                     | `/features/scrape`       |
+| A long page within a token budget                           | `max_tokens` (100 to 200,000); the answer says `meta.truncated`                                                                                                                    | `scrape_url`                                     | `/features/scrape`       |
+| A page that needs clicks, scrolling, typing or a wait       | `render_js: true`, `wait_for_selector`, `wait_for_ms`, `actions` (up to 10)                                                                                                        | `scrape_url`                                     | `/features/scrape`       |
+| A full-page screenshot                                      | `formats: ["screenshot"]`, `screenshot_full_page: true`                                                                                                                            | `scrape_url`                                     | `/features/scrape`       |
+| A scanned PDF or PDF with charts and complex tables         | `ocr: "auto"` (+1/scanned page, up to 20), `"enhanced"` (+3/vision page for charts/tables, 0 for text pages, up to 25), or `"force"` (+1/page, up to 50)                           | `scrape_url`                                     | `/features/scrape`       |
+| A page as readers in one country see it                     | `country: "DE"` (ISO 3166-1 alpha-2)                                                                                                                                               | `scrape_url`                                     | `/features/scrape`       |
+| A fresh read instead of the cached copy                     | `max_age_sec: 0`                                                                                                                                                                   | `scrape_url`                                     | `/freshness-and-zdr`     |
+| What URLs will cost, before reading them (free)             | `GET /v1/scrape/estimate?url=`, `POST /v1/scrape/estimate` (1,000 URLs)                                                                                                            | -                                                | `/credits`               |
+| Your own earlier answer again (free, 30 days)               | `GET /v1/results/{result_id}` with the call's `meta.request_id`                                                                                                                    | -                                                | `/freshness-and-zdr`     |
+| Find pages about a topic                                    | `POST /v1/search` `{"query", "limit"}` (up to 20)                                                                                                                                  | `search_web`                                     | `/features/search`       |
+| Search within sites, a time window or a kind of source      | `include_domains`, `exclude_domains`, `freshness`, `category`                                                                                                                      | `search_web`                                     | `/features/search`       |
+| Search and read the top results in one call                 | `scrape_options` (+1 credit per result read, up to 5)                                                                                                                              | `search_web`                                     | `/features/search`       |
+| Every URL on a site, optionally matching a word             | `POST /v1/map` `{"url", "search", "limit"}` (up to 5,000)                                                                                                                          | `map_site`                                       | `/features/map`          |
+| A list of known URLs (up to 1,000)                          | `POST /v1/batches`, then `GET /v1/batches/{batch_id}?cursor=`                                                                                                                      | `create_batch`, `get_batch`                      | `/features/batches`      |
+| A whole site or section, following links                    | `POST /v1/crawl` (`max_pages` up to 500), then `GET /v1/crawls/{crawl_id}`                                                                                                         | `create_crawl`, `get_crawl`                      | `/features/crawl`        |
+| Stop a batch or a crawl                                     | `POST /v1/batches/{batch_id}/cancel`, `POST /v1/crawls/{crawl_id}/cancel`                                                                                                          | `cancel_batch`, `cancel_crawl`                   | `/features/batches`      |
+| Logos, colors, fonts and socials of a company               | `GET /v1/brands/{domain}`                                                                                                                                                          | `lookup_brand`                                   | `/features/brands`       |
+| A brand from a work email or a page URL                     | `POST /v1/brands/lookup` `{"email"}` or `{"url"}`                                                                                                                                  | `lookup_brand`                                   | `/features/brands`       |
+| A site's design system as `DESIGN.md`                       | `GET /v1/brands/{domain}?format=design_md`, `npx gainflow-design {domain}`                                                                                                         | `lookup_brand` with `format`                     | `/sdks/design-cli`       |
+| KYB: MCC with risk tier, NAICS 2022, SIC, PKD, legal entity | `GET /v1/brands/{domain}?include=styleguide,kyb`                                                                                                                                   | `lookup_brand`                                   | `/features/brands`       |
+| Brand kits and KYB for up to 25 domains                     | `POST /v1/brands/batch` `{"domains": [...]}`                                                                                                                                       | `lookup_brands_batch`                            | `/features/brands`       |
+| A logo image in HTML, an email or a spreadsheet             | `https://img.gainflow.ai/{domain}?size=128&token=gf_pub_...` (0 credits; token in console)                                                                                         | -                                                | `/features/brands`       |
+| Watch a page and hear when a value changes                  | `POST /v1/monitors` (`url`, optional `prompt`, or explicit `parts`, `extract_schema`, `when`, `threshold`, `interval_sec`; returns `observed`, `compiled_rule`, `rule_evaluation`) | `create_monitor`                                 | `/features/monitors`     |
+| Preview what a monitor will watch before saving             | `POST /v1/monitors` with `dry_run: true` (10-min cache reused on create for 0 extra credits)                                                                                       | `create_monitor` (`dry_run: true`)               | `/features/monitors`     |
+| A ready monitor setup (prices, changelog, legal pages ...)  | `GET /v1/monitor-recipes`, `POST /v1/monitor-recipes/{id}/resolve`                                                                                                                 | `list_monitor_recipes`, `resolve_monitor_recipe` | `/features/monitors`     |
+| Check a monitor now or read its history                     | `POST /v1/monitors/{monitor_id}/run`, `GET .../events`                                                                                                                             | `run_monitor`, `list_monitor_events`             | `/features/monitors`     |
+| Pause, change or delete a monitor                           | `PATCH /v1/monitors/{monitor_id}`, `DELETE ...`                                                                                                                                    | `update_monitor`, `delete_monitor`               | `/features/monitors`     |
+| Changes and finished jobs pushed to your server             | `POST /v1/webhooks` (`monitor.changed`, `batch.completed`, `crawl.completed`)                                                                                                      | -                                                | `/features/webhooks`     |
+| Alerts by email, Slack or Telegram                          | `GET /v1/destinations`, `POST /v1/telegram-links`, then `destination_ids`                                                                                                          | `list_destinations`, `destination_ids`           | `/features/destinations` |
+| Credits left, plan and ZDR access                           | `GET /v1/account/balance`                                                                                                                                                          | `get_account_balance`                            | `/account-and-billing`   |
+| What used the credits                                       | `GET /v1/account/usage`                                                                                                                                                            | `get_account_usage`                              | `/credits`               |
+| Plans and credit packs                                      | `GET /v1/billing/prices` (no key)                                                                                                                                                  | -                                                | `/credits`               |
+
+### Routing rules
+
+- **Facts that live on a page** (prices, stock, listings, auctions, reviews, tables, contact details) come from `scrape_url` or `POST /v1/scrape`. Search snippets come from an index and can be days or months old: never answer price, stock, availability or "right now" questions from snippets alone.
+- **Store, marketplace or catalog questions** ("cheapest ...", "auctions ending today", "homes under $400k"): read the site's own search results page (its search URL with the user's query) instead of searching the web, then open single offers when you need their details.
+- **More than about 5 pages:** use a batch or a crawl, not a loop of single scrapes, and page through results with `next_cursor`.
+- **A purpose-built call beats a general scrape:** use a brand lookup for logos, colors and KYB, and a monitor for change tracking.
+- **Monitors by name:** the MCP tools that manage a monitor take it as the user names it (`monitor: "python.org downloads"`) or by `monitor_id`. A delete named in words shows the monitor first and deletes only after the user confirms.
+- **Destinations** (webhooks, email, Telegram, Slack) are set up in the console or over REST; over MCP, call `list_destinations` to see connected channels and their IDs, then pass them in `destination_ids`.
+
+## Connect over MCP
 
 ```bash
-# Claude Code
-claude mcp add --transport http gainflow https://mcp.gainflow.ai/mcp
+# Claude Code, for every project
+claude mcp add --scope user --transport http gainflow https://mcp.gainflow.ai/mcp
 ```
 
-### Hosted MCP Tools (23 tools)
+Then run `/mcp` to sign in. Where there is no browser (CI, servers), send the key instead: `--header "Authorization: Bearer $GAINFLOW_API_KEY"`. Claude and ChatGPT install Gainflow from their own directories; any other client that supports remote MCP over HTTP needs only the URL. Setup for each app: [Connect AI apps](https://docs.gainflow.ai/connect-ai-apps).
 
-| Tool                                                                                     | Purpose                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scrape_url`                                                                             | Scrape a URL or PDF to Markdown, metadata, images, CSS `parse`, LLM `extract`, or browser render                                                                                               |
-| `map_site`                                                                               | Fast sitemap and link discovery on a domain                                                                                                                                                    |
-| `search_web`                                                                             | Search a web index (snippets can be days or months old) with domain, freshness and `category` filters, optionally reading the top 5 results                                                    |
-| `lookup_brand` / `lookup_brands_batch`                                                   | On-the-fly brand logos, UI styleguide tokens (JSON or `format: "design_md"`), firmographics, and optional KYB/MCC/NAICS audit                                                                  |
-| `create_batch` / `get_batch` / `cancel_batch`                                            | Scrape up to 1,000 URLs asynchronously with cursor pagination and instant cancel                                                                                                               |
-| `create_crawl` / `get_crawl` / `cancel_crawl`                                            | Recursively crawl a site with depth, path, subdomain, and query filters                                                                                                                        |
-| `create_monitor` / `list_monitors` / `get_monitor` / `update_monitor` / `delete_monitor` | Manage scheduled monitors: watched `parts` (CSS targets), `when` (`any_change`, `number_up`, `number_down`, `appears`, `disappears`), a plain-English `prompt` rule and `destination_ids`      |
-| `run_monitor` / `list_monitor_events`                                                    | Trigger an immediate on-demand monitor check and inspect recorded diff history                                                                                                                 |
-| `preview_monitor_page` / `list_monitor_recipes` / `resolve_monitor_recipe`               | Preview a page with its watchable elements (1 credit, 2 with Stealth), list the 10 ready monitor setups, and turn a site, @handle or owner/repo into watch URLs with a monthly credit estimate |
-| `get_account_balance` / `get_account_usage`                                              | Inspect remaining credits and ledger history                                                                                                                                                   |
+The server has 23 tools: `scrape_url`, `search_web`, `map_site`, `lookup_brand`, `lookup_brands_batch`, `create_batch`, `get_batch`, `cancel_batch`, `create_crawl`, `get_crawl`, `cancel_crawl`, `list_monitor_recipes`, `resolve_monitor_recipe`, `list_destinations`, `create_monitor`, `list_monitors`, `get_monitor`, `update_monitor`, `run_monitor`, `list_monitor_events`, `delete_monitor`, `get_account_balance` and `get_account_usage`. Details: [MCP tools](https://docs.gainflow.ai/mcp-tools). A tool error comes back as text that starts with a stable code, such as `INSUFFICIENT_CREDITS`.
 
-## 3. Official SDKs (TypeScript & Python)
+## Create a monitor (worked alert example)
 
-Both SDKs (0.5.0 or later for monitor `parts`, `when` and `destination_ids`) read `GAINFLOW_API_KEY` from the environment automatically and retry transient `408`/`429`/`502`/`503`/`504` responses with backoff.
+A good monitor `prompt` names both **what to watch** on the page and **when to alert** (for example: `"Alert when the Starter plan price changes"` or `"Alert when any plan price drops; ignore copy tweaks"`). In default auto-configure mode, Gainflow reads the live page once, picks the best watching strategy, saves the baseline, and returns live `observed` values immediately.
 
-### TypeScript / JavaScript (`gainflow-ai`)
+Working example you can run as-is (daily check, 30 credits/month; pass `dry_run: true` first to preview live `observed` values without saving, then call again within 10 minutes at 0 extra credits):
+
+**Over MCP (ChatGPT, Claude, Cursor, Gemini CLI):**
+
+```json
+{
+  "url": "https://gainflow.ai/pricing",
+  "prompt": "Alert when the Starter plan price changes",
+  "interval_sec": 86400,
+  "dry_run": true
+}
+```
+
+Show the returned `observed.values`, `example_alert`, and `estimated_credits_per_month` to the user. Once they confirm (and optionally give `destination_ids` from `https://app.gainflow.ai/destinations` for email, Slack, Telegram or webhooks), call `create_monitor` again without `dry_run` to save it at 0 extra credits.
+
+**Over REST (`curl`):**
 
 ```bash
-npm install gainflow-ai
+# Preview first (nothing saved; cached 10 minutes for 0 extra credits on create)
+curl -sS -X POST https://api.gainflow.ai/v1/monitors \
+  -H "Authorization: Bearer $GAINFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://gainflow.ai/pricing",
+    "prompt": "Alert when the Starter plan price changes",
+    "interval_sec": 86400,
+    "dry_run": true
+  }'
+
+# Create in 1 call (returns the saved monitor with live observed values)
+curl -sS -X POST https://api.gainflow.ai/v1/monitors \
+  -H "Authorization: Bearer $GAINFLOW_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://gainflow.ai/pricing",
+    "prompt": "Alert when the Starter plan price changes",
+    "interval_sec": 86400,
+    "destination_ids": ["DESTINATION_ID"]
+  }'
 ```
+
+## Use the SDKs
+
+| Language   | Install                   | Client                                      | Docs               |
+| ---------- | ------------------------- | ------------------------------------------- | ------------------ |
+| TypeScript | `npm install gainflow-ai` | `import GainflowClient from "gainflow-ai"`  | `/sdks/typescript` |
+| Python     | `pip install gainflow`    | `GainflowClient()`, `AsyncGainflowClient()` | `/sdks/python`     |
+
+Both read `GAINFLOW_API_KEY`, retry `408`, `429`, `502`, `503` and `504` twice with backoff, and raise `GainflowApiError` with `status`, `code` and the request ID (`requestId` in TypeScript, `request_id` in Python). They do not add an `Idempotency-Key` themselves: pass one on paid calls so a retry is never charged twice. Endpoints without a method go through the client's low-level `request` method, which keeps the auth and retries.
 
 ```ts
 import GainflowClient from "gainflow-ai"
 
 const gf = new GainflowClient()
 
-const page = await gf.scrape({
-  url: "https://news.ycombinator.com",
-  formats: ["markdown", "images"],
-  parse: { titles: ".titleline > a" },
-})
+const page = await gf.scrape(
+  {
+    url: "https://gainflow.ai/pricing",
+    formats: ["markdown"],
+    parse: { plans: "h3" },
+  },
+  { idempotencyKey: crypto.randomUUID() }
+)
+if (page.meta.outcome !== "ok") {
+  // The site answered with an error or block page; the call still cost a credit.
+}
 
-const search = await gf.search({
-  query: "Fastify Node.js documentation",
-  category: "developer",
-  limit: 5,
-})
-
-const brand = await gf.brands.get("stripe.com", {
+const brand = await gf.brands.get("gainflow.ai", {
   include: ["styleguide", "kyb"],
 })
-
+const designMd = await gf.brands.designMd("gainflow.ai")
 const monitor = await gf.monitors.create({
-  url: "https://example.com/pricing",
-  parts: [
-    { key: "pro", label: "Pro plan", selector: "[data-plan=pro] .price" },
-  ],
-  when: "number_down",
-  destination_ids: ["DESTINATION_ID"],
+  url: "https://gainflow.ai/pricing",
+  prompt: "Alert when the Starter plan price changes",
+  interval_sec: 86400,
 })
-```
-
-### Python (`gainflow` - sync & async)
-
-```bash
-pip install gainflow
 ```
 
 ```python
+import uuid
 from gainflow import GainflowClient
 
 with GainflowClient() as gf:
-    page = gf.scrape("https://news.ycombinator.com", formats=["markdown"])
-    results = gf.search("Fastify Node.js documentation", category="developer", limit=5)
-    brand = gf.brands.get("stripe.com", include=["styleguide", "kyb"])
+    page = gf.scrape(
+        "https://gainflow.ai/pricing",
+        formats=["markdown"],
+        idempotency_key=str(uuid.uuid4()),
+    )
+    results = gf.search("web data API for AI agents", category="developer", limit=5)
+    brand = gf.brands.get("gainflow.ai", include=["styleguide", "kyb"])
+    batch = gf.batches.create(urls=["https://gainflow.ai", "https://gainflow.ai/pricing"])
     monitor = gf.monitors.create(
-        url="https://example.com/pricing",
-        parts=[{"key": "pro", "label": "Pro plan", "selector": "[data-plan=pro] .price"}],
-        when="number_down",
-        destination_ids=["DESTINATION_ID"],
+        url="https://gainflow.ai/pricing",
+        prompt="Alert when the Starter plan price changes",
+        interval_sec=86400,
     )
 ```
 
-For async code use `async with AsyncGainflowClient() as gf: await gf.scrape(...)`.
+## Budget credits
 
-## 4. Choosing the Right Endpoint, Cache Defaults & Credit Rules
+Every paid answer reports `meta.credits_used` and `meta.credits_remaining` (also the `X-Credits-Remaining` header). Prices as of 2026-12-11; `https://docs.gainflow.ai/credits` and `GET /v1/billing/prices` are always current.
 
-| Need                                                  | Endpoint                                                                                                                                           | Credits & Cache Rules                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Single page, SPA, PDF, CSS parse, or LLM JSON extract | `POST /v1/scrape`                                                                                                                                  | **24 h default cache (`max_age_sec: 86400`)**: `1` credit (live, cache HIT <20 ms, or responded blocked/403/404 page); `2` credits with Stealth Browser on a page that needs it; `0` credits only if the site never answers; `+4` credits for `extract`; `+1` credit/page for PDF `ocr` (auto up to 20 pages, force up to 50); `proxy: "basic"` caps a page at `1` credit, `GET /v1/scrape/estimate` prices a URL for free |
-| Web search (+ optional inline scrape)                 | `POST /v1/search`                                                                                                                                  | **15 min default cache (`max_age_sec: 900`)**: `2` credits (live or cache HIT; returns up to `2,000`-char Markdown excerpts + `published_at`, optional `language`, `max_snippet_chars` & `category`; snippets come from an index and can be old) + `1` credit per scraped result (`scrape_options`, max 5)                                                                                                                 |
-| Brand, UI styleguide, `DESIGN.md` & KYB/MCC/NAICS     | `GET /v1/brands/{domain}`, `POST /v1/brands/lookup`, `POST /v1/brands/batch`                                                                       | **30-day default cache (`max_age_sec: 2592000` in Redis + Postgres)**: 5 credits, KYB audit included: Brand + Styleguide (pass `format=design_md` for raw `text/markdown` `DESIGN.md`) and, with `include=styleguide,kyb`, NAICS 2022, PKD 2025, SIC, MCC + risk tier, ToS/refund compliance and a verbatim quote                                                                                                          |
-| Hosted Logo CDN (Clearbit 15s drop-in)                | `GET https://img.gainflow.ai/{domain}` (`GET /v1/brands/{domain}/logo`)                                                                            | **0 credits, no API key**, Cloudflare edge cached (`size`, `theme=light\|dark`, `greyscale=true`, `format`, `fallback=lettermark\|404`). Free with a backlink to `https://gainflow.ai`; attribution-free from `$19/mo`                                                                                                                                                                                                     |
-| List URLs on a domain                                 | `POST /v1/map`                                                                                                                                     | `1` credit; returns discovered sitemap & internal URLs                                                                                                                                                                                                                                                                                                                                                                     |
-| Scrape 2-1,000 known URLs                             | `POST /v1/batches` -> `GET /v1/batches/{batch_id}?cursor=`                                                                                         | Async queue, `1` credit per answered URL (`2` with Stealth), `proxy`, `max_age_sec`, `destination_ids` for `batch.completed`, cursor-paginated items, instant `/cancel`                                                                                                                                                                                                                                                    |
-| Crawl a website recursively                           | `POST /v1/crawl` -> `GET /v1/crawls/{crawl_id}?cursor=`                                                                                            | Async, `1` credit per answered page (`2` with Stealth); `max_pages`, `max_depth`, `include_paths`, `exclude_paths`, `allow_subdomains`, `ignore_query_parameters`, `proxy`, `max_age_sec`, `destination_ids` for `crawl.completed`; cursor-paginated pages                                                                                                                                                                 |
-| Watch a page for changes                              | `POST /v1/monitors`, `GET/PATCH/DELETE /{id}`, `POST /{id}/run`, `GET /{id}/events`; setup: `POST /v1/monitors/preview`, `GET /v1/monitor-recipes` | `1` credit per check (`2` with Stealth), `+1` for the `prompt` rule only on checks that found a change; `parts` (up to 30 CSS targets with `anchor_text` auto-heal), `when`, `prompt`, `source_type`, `interval_sec` 300-604800, `destination_ids`; events `baseline`, `changed`, `part_missing`, `error`. Older `diff_mode` (`text`, `json` with `parse`, `semantic`) still works                                         |
-| Receive push notifications                            | `POST /v1/webhooks` -> `GET /v1/webhooks/{webhook_id}/deliveries`; email and Telegram: `/v1/destinations`, `POST /v1/telegram-links`               | Webhooks signed `X-Gainflow-Signature: t=<ts>,v1=<hex>` (HMAC-SHA256), up to 7 attempts over about 13 h. Account alerts (`credits.low`, `credits.depleted`, `payment.failed`) go to destinations that list them in `alerts`; `0` credits                                                                                                                                                                                   |
-| Balance, usage, results, billing                      | `GET /v1/account/balance`, `/usage`, `/results/{id}`, `/billing/summary`, `/billing/prices`                                                        | `0` credits                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Call                                                          | Credits                                                                     |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Scrape a page or PDF, live or from cache                      | 1, 2 for more complex pages (picked automatically)                          |
+| `extract` on a scrape                                         | +4                                                                          |
+| PDF OCR (`auto` / `force`), when it runs                      | +1 a page                                                                   |
+| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (0 for plain text pages)                       |
+| CSS `parse`, selectors, actions, screenshots                  | 0 extra                                                                     |
+| Search                                                        | 2, +1 for each result read with `scrape_options`                            |
+| Map a site                                                    | 1                                                                           |
+| Batch or crawl                                                | 1 per page the site answers, 2 for more complex pages                       |
+| Brand lookup or `DESIGN.md`                                   | 5 credits, KYB audit included (0 when the page cannot be read)              |
+| Brand batch                                                   | 5 credits, KYB audit included, per domain                                   |
+| Monitor check, the first one too                              | 1, 2 for more complex pages; +1 on a change when the monitor has a `prompt` |
+| Monitor setup (`dry_run: true`) or initial check              | 1, 2 for more complex pages; 0 extra on 10-minute cache reuse               |
+| Logo URL, estimates, balance, usage, stored results, webhooks | 0                                                                           |
 
-### Best Practices for Agents
+A site that answers with an error or block page (403, 404) still costs 1 credit; a site that never answers, or answers with a 5xx, costs 0. Plans: Free 1,000 credits a month (20 requests a minute); Starter $19 a month for 15,000 credits; Growth $89 for 120,000; Scale $299 for 500,000 with Zero Data Retention. One-time packs: 10,000 credits for $20, 50,000 for $99.
 
-1. **Take advantage of the built-in demand cache** - `/v1/scrape` caches for **24 h (`max_age_sec: 86400`)**, `/v1/search` caches for **15 min (`max_age_sec: 900`)**, and `/v1/brands/*` caches for **30 days (`max_age_sec: 2592000`)**. Cache hits return in <25 ms at the base price (`1` credit for scrape, `2` credits for search, `5` credits for brands) and never pay the Stealth surcharge. Pass `max_age_sec: 0` (or `refresh: true` on brands) whenever you explicitly need a fresh live fetch. To re-read your own previous response for `0` credits, use `GET /v1/results/{result_id}`.
-2. **Narrow `/v1/search` with `category`** - `research` keeps results to papers (arXiv, Nature, PubMed, Semantic Scholar, IEEE, ACM, ScienceDirect, bioRxiv), `developer` to code and docs (GitHub, Stack Overflow, MDN, npm, PyPI, docs.rs, pkg.go.dev), `news` defaults `freshness` to `month`, and `pdf` adds `filetype:pdf` to the query. Your own `include_domains` or `freshness` override the preset, and the search still costs `2` credits.
-3. **Pass `zdr: true` (Scale and Enterprise plans)** for sensitive URLs or queries so Gainflow skips all caching and retention. Check `GET /v1/account/balance` (`capabilities.zdr`: `"none"` | `"optional"` | `"always"`) before setting `zdr: true`; lower plans return `403 FORBIDDEN`.
-4. **Prefer CSS `parse`, `include_selectors`, and `exclude_selectors` over LLM `extract`** when page structure is known - CSS operations cost `0` extra credits and run deterministically in milliseconds.
-5. **Use `render_js: true` only for JS-heavy SPAs, `wait_for_selector`, `actions`, or `screenshot` (`screenshot_full_page`)** - plain `POST /v1/scrape` already switches to a browser when a page comes back as an empty JavaScript shell.
-6. **Choose `country: "PL"` or `"US"`** when geo-localized content matters.
-7. **Use `/v1/batches` or `/v1/crawl` for >5 pages** instead of sequential `/v1/scrape` loops, and paginate large results with `next_cursor`.
-8. **Handle `RFC 9457` errors (`application/problem+json`)**: check `code` (`UNAUTHORIZED`, `FORBIDDEN`, `FREE_STEALTH_LIMIT_REACHED`, `SITE_NOT_SUPPORTED`, `INSUFFICIENT_CREDITS`, `RATE_LIMITED`, `VALIDATION_ERROR`, `CONFLICT`, `UPSTREAM_FAILED`) and honor `Retry-After` on `429`/`503`.
+Worked examples:
 
-## 5. Verifying Webhook Signatures
+- **Answer a research question:** one search with `scrape_options` reading 3 results is 2 + 3 = 5 credits.
+- **Read 40 product pages:** one batch of 40 URLs is 40 credits, twice that at most if every page is a more complex one.
+- **Enrich and underwrite 25 merchants:** one brand batch with `include: ["styleguide", "kyb"]` is 25 lookups, 125 credits.
+- **Read a docs site:** a crawl with `max_pages: 200` costs at most 200 credits, twice that if every page is a more complex one. `max_pages` is a hard cap.
+- **Watch a pricing page:** hourly for 30 days is 720 checks, about 720 credits; every 5 minutes is about 8,640. Pick the slowest interval that still serves the user.
 
-Every delivery sends `X-Gainflow-Signature: t=<unix_sec>,v1=<hmac_sha256_hex>` computed as `HMAC-SHA256(secret, "${t}.${rawBody}")`. Reject timestamps older than 5 minutes and compare signatures in constant time.
+Rules:
+
+- Before a job that could cost more than about 100 credits or a tenth of the balance, check `GET /v1/account/balance`, tell the user the estimate and wait for a yes.
+- Set hard caps (`limit`, `max_pages`, `max_depth`, the batch size) and price unknown URLs first with the free estimate.
+- Use the caches: scrapes are cached 24 hours, searches 15 minutes, brands 30 days. Pass `max_age_sec: 0` (`refresh: true` on brands) only when the user needs a fresh read, and reread your own answers free with `GET /v1/results/{result_id}`.
+- Prefer CSS `parse` to `extract` when you know the page's structure.
+- Stop retrying a URL that keeps answering 403 or a block page: each answer costs a credit.
+
+## Handle errors
+
+Errors are RFC 9457 `application/problem+json` with a stable `code` and a `request_id`. Branch on `code`, not on `title` or `detail`.
+
+| Status   | Code                   | What to do                                                                                                                               |
+| -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 400      | `VALIDATION_ERROR`     | Fix the request; `detail` names the field. Do not retry unchanged.                                                                       |
+| 401      | `UNAUTHORIZED`         | The key is missing, wrong or revoked. Ask the user for a valid key; do not retry.                                                        |
+| 402      | `INSUFFICIENT_CREDITS` | Stop. Tell the user the balance ran out and link `https://app.gainflow.ai/billing`. Crawls, batches and monitors need 1 credit to start. |
+| 403      | `FORBIDDEN` and others | A plan limit or a feature on a higher plan (such as `zdr: true` below Scale). Read `detail`, tell the user, do not retry.                |
+| 404      | `NOT_FOUND`            | Check the ID in the path.                                                                                                                |
+| 409      | `CONFLICT`             | An `Idempotency-Key` was reused with a different body, or a stored result is still running. Use a new key for a new request.             |
+| 410      | `RESULT_*`             | The stored result expired, was never kept (`zdr`) or does not exist. Run the call again.                                                 |
+| 429      | `RATE_LIMITED`         | Wait `RateLimit-Reset` seconds (also `retry_after_sec` in the body), then retry with the same `Idempotency-Key`.                         |
+| 502      | `UPSTREAM_FAILED`      | The target site failed; nothing was charged. Retry later, a few times at most.                                                           |
+| 500, 503 | `INTERNAL_ERROR`       | Retry with exponential backoff, or after `Retry-After` seconds when it is set.                                                           |
+
+- **Retry safely.** Send `Idempotency-Key: <uuid>` (up to 128 characters, kept 24 hours) on `POST /v1/scrape`, `/v1/map`, `/v1/search`, `/v1/brands/lookup` and `/v1/brands/batch`. A retry with the same key and body returns the first answer and is charged once. Retry only network errors, timeouts (`408`, `504`), `429`, `500`, `502` and `503`.
+- **A 200 can still be a failed page.** `POST /v1/scrape` answers 200 when the site answered at all; read `meta.outcome` (`ok`, `blocked`, `empty`) and `meta.status_code` before you trust the content.
+- **Rate limits** are per account per minute (Free 20, Starter 300, Growth 1,000, Scale 3,000). Every answer carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+- **A plain-text 403 with `error code: 1010`** comes from the edge in front of the API, which refuses some default client signatures such as Python's `urllib`. Use an SDK, `curl`, `httpx` or `requests`, or send your own `User-Agent`.
+- **Report the `request_id`** when you ask for help: hello@gainflow.ai.
+
+## Verify webhook signatures
+
+Every delivery sends `X-Gainflow-Signature: t=<unix_sec>,v1=<hmac_sha256_hex>`, computed as `HMAC-SHA256(secret, "${t}.${rawBody}")` over the raw request body. Reject timestamps older than 5 minutes and compare signatures in constant time. Gainflow tries a delivery up to 7 times over about 13 hours, so make the handler idempotent. Details: [Webhooks](https://docs.gainflow.ai/features/webhooks).
+
+## Sensitive data
+
+Pass `zdr: true` (Scale and Enterprise plans) on a scrape, search or brand lookup so Gainflow keeps no cache or stored copy. Check `capabilities.zdr` (`none`, `optional`, `always`) in `GET /v1/account/balance` first; lower plans answer `403`.
+
+## Completion checklist
+
+Before you finish a task that used Gainflow:
+
+- [ ] The key came from the environment or a secret store and appears nowhere in code, logs, URLs or your reply.
+- [ ] Every paid `POST` that can be retried carries an `Idempotency-Key`.
+- [ ] Each page result was checked for `meta.outcome` and `meta.status_code`, not only the HTTP status.
+- [ ] Prices, stock and other "right now" facts came from a page you read, not from search snippets, and you cited its URL.
+- [ ] Large jobs had hard caps, and you told the user what they cost (`meta.credits_used`) when it was more than a few credits.
+- [ ] Monitors, webhooks and batches you created only to test were deleted or canceled.
+- [ ] Error handling branches on `code` and honors `RateLimit-Reset` and `Retry-After`.
+- [ ] A webhook handler verifies `X-Gainflow-Signature` on the raw body.

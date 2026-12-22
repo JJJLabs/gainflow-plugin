@@ -2,13 +2,13 @@
 
 For the latest installation instructions, see [gainflow-ai/gainflow-plugin](https://github.com/gainflow-ai/gainflow-plugin#install).
 
-Official plugin for [Gainflow](https://gainflow.ai): hard-to-get web data for AI agents. It bundles
+Official plugin for [Gainflow](https://gainflow.ai): live web data for AI agents. It bundles
 Gainflow's hosted MCP server and the Gainflow agent skill, so a coding agent can:
 
 - read current prices, stock, listings and auctions straight from a store or marketplace page, including JavaScript pages and PDFs (`scrape_url`)
 - search the web, then read the pages that matter (`search_web`, `map_site`, `create_batch`, `create_crawl`)
 - pull a brand's logos, colors, fonts and a ready-to-paste `DESIGN.md` styleguide for any domain, with an optional merchant KYB/MCC audit (`lookup_brand`, `lookup_brands_batch`)
-- watch chosen parts of a page (a price, a release, a status) with an alert rule, send alerts to the email addresses, Telegram chats or webhooks set up in the Gainflow console, and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `update_monitor`, `delete_monitor` and related tools)
+- watch a page for a change described in plain words (a price, a release, a status), preview the current values before saving, send alerts to the email addresses, Slack channels, Telegram chats or webhooks set up in the Gainflow console, and manage the monitors by name, such as "stop watching python.org" (`create_monitor`, `list_destinations`, `update_monitor`, `delete_monitor` and related tools)
 
 23 tools in total. Each tool description says when to use it, and every tool declares `readOnlyHint`,
 `destructiveHint` and `openWorldHint`.
@@ -35,7 +35,7 @@ ChatGPT, Grok, Grok Bot, Claude Code and Grok Build: [docs.gainflow.ai/connect-a
 The first tool call opens a browser sign-in (OAuth 2.1). Signing in creates a Gainflow account if you
 don't have one. Where there is no browser, such as CI, send an API key from
 [app.gainflow.ai/api-keys](https://app.gainflow.ai/api-keys) as `Authorization: Bearer gf_live_...`.
-Tools spend credits from your Gainflow account; each tool description states its cost.
+Tools spend credits from your Gainflow account; each tool description states its cost. The Free plan gives 1,000 credits a month, without a card.
 
 ## Network endpoints
 
@@ -44,7 +44,7 @@ Tools spend credits from your Gainflow account; each tool description states its
 | `https://mcp.gainflow.ai/mcp` | The MCP server (all tools) |
 | `https://worthy-gift-13.authkit.app` | OAuth sign-in (WorkOS AuthKit) |
 | `https://api.gainflow.ai` | REST API named in the skill, for code that calls Gainflow directly |
-| `https://img.gainflow.ai` | Logo CDN URLs returned by brand lookups |
+| `https://img.gainflow.ai` | Logo images: brand lookups return ready URLs; your own URLs need the free publishable token (`gf_pub_...`) from [API keys](https://app.gainflow.ai/api-keys) |
 
 The plugin ships no scripts, hooks or binaries: one MCP server entry and one skill.
 
