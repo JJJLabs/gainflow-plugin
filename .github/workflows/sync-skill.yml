@@ -1,0 +1,60 @@
+name: Sync skill
+
+# Keeps skills/gainflow/SKILL.md equal to the published Agent Skill at https://gainflow.ai/skill.md.
+# A changed skill also raises the patch version: the Grok Build marketplace takes a new commit only
+# when the version in .grok-plugin/plugin.json differs from the one it already has.
+on:
+  schedule:
+    - cron: "37 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-skill
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the published skill
+        run: |
+          curl -fsS --retry 3 https://gainflow.ai/skill.md -o "$RUNNER_TEMP/skill.md"
+          head -n 1 "$RUNNER_TEMP/skill.md" | grep -qx -- '---'
+          grep -q '^name: gainflow$' "$RUNNER_TEMP/skill.md"
+          cp "$RUNNER_TEMP/skill.md" skills/gainflow/SKILL.md
+      - name: Raise the version and commit when the skill changed
+        run: |
+          if git diff --quiet -- skills; then
+            echo "skill unchanged"
+            exit 0
+          fi
+          version=$(python3 - <<'EOF'
+          import json
+          import pathlib
+          import re
+
+          paths = [pathlib.Path(".grok-plugin/plugin.json"), pathlib.Path(".claude-plugin/plugin.json")]
+          versions = {json.loads(path.read_text())["version"] for path in paths}
+          if len(versions) != 1:
+              raise SystemExit(f"the two plugin.json files must share one version, found {sorted(versions)}")
+          old = versions.pop()
+          major, minor, patch = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", old).groups()
+          new = f"{major}.{minor}.{int(patch) + 1}"
+          for path in paths:
+              text = path.read_text()
+              path.write_text(text.replace(f'"version": "{old}"', f'"version": "{new}"', 1))
+              if json.loads(path.read_text())["version"] != new:
+                  raise SystemExit(f"{path}: the version was not raised")
+          print(new)
+          EOF
+          )
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add skills .grok-plugin/plugin.json .claude-plugin/plugin.json
+          git commit -m "Gainflow plugin $version: skill from gainflow.ai/skill.md"
+          git push
