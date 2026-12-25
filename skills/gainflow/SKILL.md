@@ -4,14 +4,15 @@ description: "Use Gainflow when the user needs live web data: a page or PDF as M
 license: MIT
 metadata:
   author: gainflow
-  version: "2.4"
-  last_verified: "2026-12-21"
+  version: "2.5"
+  last_verified: "2026-12-25"
 ---
 
 # Gainflow
 
-Gainflow reads public web pages as they are right now and returns clean Markdown or JSON, looks up a company's brand kit and KYB codes from its domain, searches the web, maps and crawls sites, and watches pages for changes. One account works over REST, the TypeScript and Python SDKs, webhooks and a hosted MCP server.
+Gainflow reads public web pages as they are right now and returns clean Markdown or JSON, looks up a company's brand kit and KYB codes from its domain, searches the web, maps and crawls sites, and watches pages for changes. One account works over REST, the CLI (`gainflow-cli`), the TypeScript and Python SDKs, webhooks and a hosted MCP server.
 
+- **CLI (works keyless for quick tests):** `npx -y gainflow-cli@latest scrape https://gainflow.ai/pricing --keyless` or `npm i -g gainflow-cli` (`gainflow login`, `gainflow scrape`, `gainflow search`, `gainflow map`, `gainflow crawl`, `gainflow batch`, `gainflow brand`, `gainflow monitor`; docs: `https://docs.gainflow.ai/sdks/cli`)
 - **REST API:** `https://api.gainflow.ai` (Bearer API key `gf_live_...`)
 - **MCP server:** `https://mcp.gainflow.ai/mcp` (Streamable HTTP, OAuth sign-in or the same Bearer key; `ai.gainflow/mcp` in the official MCP Registry)
 - **Contract:** `https://api.gainflow.ai/openapi.json` is the authority for paths, parameters and response fields. When this skill and the OpenAPI disagree, trust the OpenAPI.
@@ -37,6 +38,7 @@ Pick the first row that matches:
 | Situation                                                    | Do this                                                                                           |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | Gainflow MCP tools (`scrape_url` ...) are in your tools      | Use them. The server signs the user in with OAuth in the browser; no key is needed.               |
+| `gainflow` CLI is installed (`gainflow --status`)            | Use `gainflow` with `--agent` / `--json` / `--select` for compact output, or `gainflow login`.    |
 | `GAINFLOW_API_KEY` is set                                    | Send `Authorization: Bearer $GAINFLOW_API_KEY`. Check it with the free `GET /v1/account/balance`. |
 | No key, and the task needs the API or code that will ship    | Follow the authorized setup steps below.                                                          |
 | The user wants Gainflow in Claude, ChatGPT or a coding agent | Connect the MCP server: `https://docs.gainflow.ai/connect-ai-apps`.                               |
@@ -47,7 +49,8 @@ To get a key at `https://app.gainflow.ai/api-keys` (1,000 free credits a month, 
 2. Check the active account. Console keys have all API scopes. If that exceeds permission, stop. Choose **Create API key**, name it, then **Create key**. Save it securely as `GAINFLOW_API_KEY`. Never ask for a key in chat.
 3. Run only the requested task. For web search, send `POST /v1/search` with the user's query and check `data.results` for relevant URLs.
 
-Every data endpoint needs a key or an OAuth sign-in. Only the price list, the OpenAPI document and the docs answer without one. The hosted Logo CDN (`https://img.gainflow.ai/{domain}?token=gf_pub_...`) takes your free publishable token from `https://app.gainflow.ai/api-keys` (100,000 requests/mo free with attribution, up to 25M/mo on paid plans, 0 credits; brand API responses include it automatically).
+- **Keyless trial (no account needed, small daily test cap per IP):** `POST /v1/scrape` (standard lightweight cached routing only, `timeout_ms <= 20000`, `max_tokens <= 24000`, no `render_js`/`wait_for_selector`/`actions`/`screenshot`/`change_tracking`/`headers`/`zdr`/`extract`/paid OCR), `POST /v1/search` (`limit <= 5`, cached, no `from`/`to`/`zdr`/`scrape_options`), or `https://mcp.gainflow.ai/mcp/trial`. Datacenter, cloud, and VPN networks are excluded from keyless trial; sign up for a free API key (1,000 credits/month) for regular use.
+- **API key / OAuth:** Every other data endpoint needs a key or an OAuth sign-in. Only the price list, the OpenAPI document, the docs and keyless trial calls answer without one. The hosted Logo CDN (`https://img.gainflow.ai/{domain}?token=gf_pub_...`) takes your free publishable token from `https://app.gainflow.ai/api-keys` (100,000 requests/mo free with attribution, up to 25M/mo on paid plans, 0 credits; brand API responses include it automatically).
 
 ### Keep the key secret
 
@@ -72,14 +75,15 @@ Choose the narrowest call that returns what the task needs. REST paths are on `h
 | Fields described in words or a JSON Schema (+4 credits)     | `extract: {"prompt", "schema"}`                                                                                                                                                    | `scrape_url`                                     | `/features/scrape`       |
 | Main text only, or only some parts of a page                | `only_main_content` (default `true`), `include_selectors`, `exclude_selectors`                                                                                                     | `scrape_url`                                     | `/features/scrape`       |
 | A long page within a token budget                           | `max_tokens` (100 to 200,000); the answer says `meta.truncated`                                                                                                                    | `scrape_url`                                     | `/features/scrape`       |
-| A page that needs clicks, scrolling, typing or a wait       | `render_js: true`, `wait_for_selector`, `wait_for_ms`, `actions` (up to 10)                                                                                                        | `scrape_url`                                     | `/features/scrape`       |
+| A page that needs clicks, scrolling, typing or a wait       | `render_js: true`, `wait_for_selector`, `wait_for_ms`, `actions` (up to 10), `timeout_ms` (up to `120000`)                                                                         | `scrape_url`                                     | `/features/scrape`       |
+| Keep scraped page if post-fetch extract or OCR fails        | `return_partial: true` (returns `200` with `meta.partial: true` at base page cost when extract/OCR fails)                                                                          | `scrape_url`                                     | `/features/scrape`       |
 | A full-page screenshot                                      | `formats: ["screenshot"]`, `screenshot_full_page: true`                                                                                                                            | `scrape_url`                                     | `/features/scrape`       |
 | A scanned PDF or PDF with charts and complex tables         | `ocr: "auto"` (+1/scanned page, up to 20), `"enhanced"` (+3/vision page for charts/tables, 0 for text pages, up to 25), or `"force"` (+1/page, up to 50)                           | `scrape_url`                                     | `/features/scrape`       |
 | A page as readers in one country see it                     | `country: "DE"` (ISO 3166-1 alpha-2)                                                                                                                                               | `scrape_url`                                     | `/features/scrape`       |
 | A fresh read instead of the cached copy                     | `max_age_sec: 0`                                                                                                                                                                   | `scrape_url`                                     | `/freshness-and-zdr`     |
 | What URLs will cost, before reading them (free)             | `GET /v1/scrape/estimate?url=`, `POST /v1/scrape/estimate` (1,000 URLs)                                                                                                            | -                                                | `/credits`               |
 | Your own earlier answer again (free, 30 days)               | `GET /v1/results/{result_id}` with the call's `meta.request_id`                                                                                                                    | -                                                | `/freshness-and-zdr`     |
-| Find pages about a topic                                    | `POST /v1/search` `{"query", "limit"}` (up to 20)                                                                                                                                  | `search_web`                                     | `/features/search`       |
+| Find pages about a topic                                    | `POST /v1/search` `{"query", "limit"}` (up to 100; best-effort `from`/`to` YYYY-MM-DD dates)                                                                                       | `search_web`                                     | `/features/search`       |
 | Search within sites, a time window or a kind of source      | `include_domains`, `exclude_domains`, `freshness`, `category`                                                                                                                      | `search_web`                                     | `/features/search`       |
 | Search and read the top results in one call                 | `scrape_options` (+1 credit per result read, up to 5)                                                                                                                              | `search_web`                                     | `/features/search`       |
 | Every URL on a site, optionally matching a word             | `POST /v1/map` `{"url", "search", "limit"}` (up to 5,000)                                                                                                                          | `map_site`                                       | `/features/map`          |
@@ -191,7 +195,7 @@ const page = await gf.scrape(
   { idempotencyKey: crypto.randomUUID() }
 )
 if (page.meta.outcome !== "ok") {
-  // The site answered with an error or block page; the call still cost a credit.
+  // The site returned a blocked or error page; check meta.credits_used (0 for 403/blocked, 1 for 404/410).
 }
 
 const brand = await gf.brands.get("gainflow.ai", {
@@ -229,23 +233,23 @@ with GainflowClient() as gf:
 
 Every paid answer reports `meta.credits_used` and `meta.credits_remaining` (also the `X-Credits-Remaining` header). Prices as of 2026-12-11; `https://docs.gainflow.ai/credits` and `GET /v1/billing/prices` are always current.
 
-| Call                                                          | Credits                                                                     |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Scrape a page or PDF, live or from cache                      | 1, 2 for more complex pages (picked automatically)                          |
-| `extract` on a scrape                                         | +4                                                                          |
-| PDF OCR (`auto` / `force`), when it runs                      | +1 a page                                                                   |
-| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (0 for plain text pages)                       |
-| CSS `parse`, selectors, actions, screenshots                  | 0 extra                                                                     |
-| Search                                                        | 2, +1 for each result read with `scrape_options`                            |
-| Map a site                                                    | 1                                                                           |
-| Batch or crawl                                                | 1 per page the site answers, 2 for more complex pages                       |
-| Brand lookup or `DESIGN.md`                                   | 5 credits, KYB audit included (0 when the page cannot be read)              |
-| Brand batch                                                   | 5 credits, KYB audit included, per domain                                   |
-| Monitor check, the first one too                              | 1, 2 for more complex pages; +1 on a change when the monitor has a `prompt` |
-| Monitor setup (`dry_run: true`) or initial check              | 1, 2 for more complex pages; 0 extra on 10-minute cache reuse               |
-| Logo URL, estimates, balance, usage, stored results, webhooks | 0                                                                           |
+| Call                                                          | Credits                                                                            |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Scrape a page or PDF, live or from cache                      | 1, 2 for more complex pages (picked automatically)                                 |
+| `extract` on a scrape                                         | +4                                                                                 |
+| PDF OCR (`auto` / `force`), when it runs                      | +1 a page                                                                          |
+| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (0 for plain text pages)                              |
+| CSS `parse`, selectors, actions, screenshots                  | 0 extra                                                                            |
+| Search                                                        | 2, +1 for each result read with `scrape_options`                                   |
+| Map a site                                                    | 1                                                                                  |
+| Batch or crawl                                                | 1 per page the site answers (0 for blocked or no-answer), 2 for more complex pages |
+| Brand lookup or `DESIGN.md`                                   | 5 credits, KYB audit included (0 when the page cannot be read)                     |
+| Brand batch                                                   | 5 credits, KYB audit included, per domain                                          |
+| Monitor check, the first one too                              | 1, 2 for more complex pages; +1 on a change when the monitor has a `prompt`        |
+| Monitor setup (`dry_run: true`) or initial check              | 1, 2 for more complex pages; 0 extra on 10-minute cache reuse                      |
+| Logo URL, estimates, balance, usage, stored results, webhooks | 0                                                                                  |
 
-A site that answers with an error or block page (403, 404) still costs 1 credit; a site that never answers, or answers with a 5xx, costs 0. Plans: Free 1,000 credits a month (20 requests a minute); Starter $19 a month for 15,000 credits; Growth $89 for 120,000; Scale $299 for 500,000 with Zero Data Retention. One-time packs: 10,000 credits for $20, 50,000 for $99.
+Blocked pages (HTTP 403 or block pages), sites that never answer, and 5xx errors cost 0 credits (the reserved hold is released); responded 404/410 pages cost 1 credit. Plans: Free 1,000 credits a month (20 requests a minute); Starter $19 a month for 15,000 credits; Growth $89 for 120,000; Scale $299 for 500,000 with Zero Data Retention. One-time packs: 10,000 credits for $20, 50,000 for $99.
 
 Worked examples:
 
@@ -259,9 +263,9 @@ Rules:
 
 - Before a job that could cost more than about 100 credits or a tenth of the balance, check `GET /v1/account/balance`, tell the user the estimate and wait for a yes.
 - Set hard caps (`limit`, `max_pages`, `max_depth`, the batch size) and price unknown URLs first with the free estimate.
-- Use the caches: scrapes are cached 24 hours, searches 15 minutes, brands 30 days. Pass `max_age_sec: 0` (`refresh: true` on brands) only when the user needs a fresh read, and reread your own answers free with `GET /v1/results/{result_id}`.
+- Use the caches: scrapes are cached 24 hours, searches 15 minutes, brands 90 days (24 hours with `kyb`). Pass `max_age_sec: 0` (`refresh: true` on brands) only when the user needs a fresh read, and reread your own answers free with `GET /v1/results/{result_id}`.
 - Prefer CSS `parse` to `extract` when you know the page's structure.
-- Stop retrying a URL that keeps answering 403 or a block page: each answer costs a credit.
+- Avoid looping on a URL that keeps answering 403 or a block page: blocked pages cost 0 credits, but still count against your rate limit.
 
 ## Handle errors
 
