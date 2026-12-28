@@ -237,8 +237,9 @@ Every paid answer reports `meta.credits_used` and `meta.credits_remaining` (also
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
 | Scrape a page or PDF, live or from cache                      | 1, 2 for more complex pages (picked automatically)                                 |
 | `extract` on a scrape                                         | +4                                                                                 |
+| Long PDFs beyond 20 pages (text PDFs, up to 200 pages)        | +1 per 20 additional pages (pages already billed by OCR excluded)                  |
 | PDF OCR (`auto` / `force`), when it runs                      | +1 a page                                                                          |
-| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (0 for plain text pages)                              |
+| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (remaining text pages follow 20-page tier)            |
 | CSS `parse`, selectors, actions, screenshots                  | 0 extra                                                                            |
 | Search                                                        | 2, +1 for each result read with `scrape_options`                                   |
 | Map a site                                                    | 1                                                                                  |
