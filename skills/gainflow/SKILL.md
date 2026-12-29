@@ -125,7 +125,7 @@ claude mcp add --scope user --transport http gainflow https://mcp.gainflow.ai/mc
 
 Then run `/mcp` to sign in. Where there is no browser (CI, servers), send the key instead: `--header "Authorization: Bearer $GAINFLOW_API_KEY"`. Claude and ChatGPT install Gainflow from their own directories; any other client that supports remote MCP over HTTP needs only the URL. Setup for each app: [Connect AI apps](https://docs.gainflow.ai/connect-ai-apps).
 
-The server has 24 tools: `scrape_url`, `search_web`, `map_site`, `lookup_brand`, `lookup_brands_batch`, `create_batch`, `get_batch`, `export_batch`, `cancel_batch`, `create_crawl`, `get_crawl`, `cancel_crawl`, `list_monitor_recipes`, `resolve_monitor_recipe`, `list_destinations`, `create_monitor`, `list_monitors`, `get_monitor`, `update_monitor`, `run_monitor`, `list_monitor_events`, `delete_monitor`, `get_account_balance` and `get_account_usage`. Details: [MCP tools](https://docs.gainflow.ai/mcp-tools). A tool error comes back as text that starts with a stable code, such as `INSUFFICIENT_CREDITS`.
+The server has 27 tools: `scrape_url`, `search_web`, `ai_search_query`, `map_site`, `lookup_brand`, `lookup_brands_batch`, `search_ads`, `company_ads`, `create_batch`, `get_batch`, `export_batch`, `cancel_batch`, `create_crawl`, `get_crawl`, `cancel_crawl`, `list_monitor_recipes`, `resolve_monitor_recipe`, `list_destinations`, `create_monitor`, `list_monitors`, `get_monitor`, `update_monitor`, `run_monitor`, `list_monitor_events`, `delete_monitor`, `get_account_balance` and `get_account_usage`. Details: [MCP tools](https://docs.gainflow.ai/mcp-tools). A tool error comes back as text that starts with a stable code, such as `INSUFFICIENT_CREDITS`.
 
 ## Create a monitor (worked alert example)
 
