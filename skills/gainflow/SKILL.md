@@ -1,16 +1,16 @@
 ---
 name: gainflow
-description: "Use Gainflow when the user needs live web data: a page or PDF as Markdown or JSON (JavaScript apps included), current prices, stock and listings read from store and marketplace pages, web search, site maps and crawls, brand logos, colors, fonts and DESIGN.md, merchant classification from a domain (KYB, MCC and NAICS 2022), or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
+description: "Use Gainflow when the user needs live web data: a page, PDF or YouTube video transcript (with timestamps and language choice) as Markdown or JSON (JavaScript apps included), current prices, stock and listings read from store and marketplace pages, web search, site maps and crawls, brand logos, colors, fonts and DESIGN.md, merchant classification from a domain (KYB, MCC and NAICS 2022), or watching a page for changes. Also use when the user integrates the Gainflow API, SDKs or MCP server (https://api.gainflow.ai, https://mcp.gainflow.ai/mcp)."
 license: MIT
 metadata:
   author: gainflow
-  version: "2.5"
-  last_verified: "2026-12-25"
+  version: "2.6"
+  last_verified: "2026-12-29"
 ---
 
 # Gainflow
 
-Gainflow reads public web pages as they are right now and returns clean Markdown or JSON, looks up a company's brand kit and KYB codes from its domain, searches the web, maps and crawls sites, and watches pages for changes. One account works over REST, the CLI (`gainflow-cli`), the TypeScript and Python SDKs, webhooks and a hosted MCP server.
+Gainflow reads public web pages, PDFs and YouTube videos (with spoken transcripts and timestamps) as they are right now and returns clean Markdown or JSON, looks up a company's brand kit and KYB codes from its domain, searches the web, maps and crawls sites, and watches pages for changes. One account works over REST, the CLI (`gainflow-cli`), the TypeScript, Python and Go SDKs, webhooks and a hosted MCP server.
 
 - **CLI (works keyless for quick tests):** `npx -y gainflow-cli@latest scrape https://gainflow.ai/pricing --keyless` or `npm i -g gainflow-cli` (`gainflow login`, `gainflow scrape`, `gainflow search`, `gainflow map`, `gainflow crawl`, `gainflow batch`, `gainflow brand`, `gainflow monitor`; docs: `https://docs.gainflow.ai/sdks/cli`)
 - **REST API:** `https://api.gainflow.ai` (Bearer API key `gf_live_...`)
@@ -69,7 +69,8 @@ Choose the narrowest call that returns what the task needs. REST paths are on `h
 
 | Task                                                        | REST call or option                                                                                                                                                                               | MCP tool                                         | Docs                     |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
-| One page or PDF as Markdown                                 | `POST /v1/scrape` `{"url", "formats": ["markdown"]}`                                                                                                                                              | `scrape_url`                                     | `/features/scrape`       |
+| One page, PDF or YouTube video as Markdown                  | `POST /v1/scrape` `{"url", "formats": ["markdown"]}` (YouTube URLs include spoken transcript with `[MM:SS]` timestamps at 1 credit)                                                               | `scrape_url`                                     | `/features/scrape`       |
+| YouTube transcript language, no timestamps, or segments     | `transcript: {"language": "pl", "timestamps": true}` (or `false` to omit), `formats: ["markdown", "transcript"]` for structured `data.transcript.segments` (1 credit, same on batches)            | `scrape_url`, `create_batch`                     | `/features/scrape`       |
 | HTML, links, images or a screenshot of a page               | `formats`: `html`, `raw_html`, `links`, `images`, `screenshot`                                                                                                                                    | `scrape_url`                                     | `/features/scrape`       |
 | Known CSS selectors to JSON fields (no extra cost)          | `parse: {"price": ".price"}`                                                                                                                                                                      | `scrape_url`                                     | `/features/scrape`       |
 | Fields described in words or a JSON Schema (+4 credits)     | `extract: {"prompt", "schema"}`                                                                                                                                                                   | `scrape_url`                                     | `/features/scrape`       |
@@ -109,7 +110,7 @@ Choose the narrowest call that returns what the task needs. REST paths are on `h
 
 ### Routing rules
 
-- **Facts that live on a page** (prices, stock, listings, auctions, reviews, tables, contact details) come from `scrape_url` or `POST /v1/scrape`. Search snippets come from an index and can be days or months old: never answer price, stock, availability or "right now" questions from snippets alone.
+- **Facts that live on a page or YouTube video** (prices, stock, listings, auctions, reviews, tables, YouTube spoken transcripts, contact details) come from `scrape_url` or `POST /v1/scrape`. On YouTube URLs (`watch`, `youtu.be`, Shorts, finished livestreams), `scrape_url` returns the full spoken transcript with timestamps in the video's original language by default (preferring manual captions over auto-generated) at 1 credit; pass `transcript: {"language": "pl"}` to pick a caption language or `formats: ["markdown", "transcript"]` for structured segments. Search snippets come from an index and can be days or months old: never answer price, stock, availability or "right now" questions from snippets alone.
 - **Store, marketplace or catalog questions** ("cheapest ...", "auctions ending today", "homes under $400k"): read the site's own search results page (its search URL with the user's query) instead of searching the web, then open single offers when you need their details.
 - **More than about 5 pages:** use a batch or a crawl, not a loop of single scrapes, and page through results with `next_cursor`.
 - **A purpose-built call beats a general scrape:** use a brand lookup for logos, colors and KYB, and a monitor for change tracking.
@@ -125,7 +126,7 @@ claude mcp add --scope user --transport http gainflow https://mcp.gainflow.ai/mc
 
 Then run `/mcp` to sign in. Where there is no browser (CI, servers), send the key instead: `--header "Authorization: Bearer $GAINFLOW_API_KEY"`. Claude and ChatGPT install Gainflow from their own directories; any other client that supports remote MCP over HTTP needs only the URL. Setup for each app: [Connect AI apps](https://docs.gainflow.ai/connect-ai-apps).
 
-The server has 27 tools: `scrape_url`, `search_web`, `ai_search_query`, `map_site`, `lookup_brand`, `lookup_brands_batch`, `search_ads`, `company_ads`, `create_batch`, `get_batch`, `export_batch`, `cancel_batch`, `create_crawl`, `get_crawl`, `cancel_crawl`, `list_monitor_recipes`, `resolve_monitor_recipe`, `list_destinations`, `create_monitor`, `list_monitors`, `get_monitor`, `update_monitor`, `run_monitor`, `list_monitor_events`, `delete_monitor`, `get_account_balance` and `get_account_usage`. Details: [MCP tools](https://docs.gainflow.ai/mcp-tools). A tool error comes back as text that starts with a stable code, such as `INSUFFICIENT_CREDITS`.
+The server has 26 tools: `scrape_url`, `search_web`, `map_site`, `lookup_brand`, `lookup_brands_batch`, `search_ads`, `company_ads`, `create_batch`, `get_batch`, `export_batch`, `cancel_batch`, `create_crawl`, `get_crawl`, `cancel_crawl`, `list_monitor_recipes`, `resolve_monitor_recipe`, `list_destinations`, `create_monitor`, `list_monitors`, `get_monitor`, `update_monitor`, `run_monitor`, `list_monitor_events`, `delete_monitor`, `get_account_balance` and `get_account_usage`. Details: [MCP tools](https://docs.gainflow.ai/mcp-tools). A tool error comes back as text that starts with a stable code, such as `INSUFFICIENT_CREDITS`.
 
 ## Create a monitor (worked alert example)
 
@@ -233,22 +234,22 @@ with GainflowClient() as gf:
 
 Every paid answer reports `meta.credits_used` and `meta.credits_remaining` (also the `X-Credits-Remaining` header). Prices as of 2026-12-11; `https://docs.gainflow.ai/credits` and `GET /v1/billing/prices` are always current.
 
-| Call                                                          | Credits                                                                            |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Scrape a page or PDF, live or from cache                      | 1, 2 for more complex pages (picked automatically)                                 |
-| `extract` on a scrape                                         | +4                                                                                 |
-| Long PDFs beyond 20 pages (text PDFs, up to 200 pages)        | +1 per 20 additional pages (pages already billed by OCR excluded)                  |
-| PDF OCR (`auto` / `force`), when it runs                      | +1 a page                                                                          |
-| PDF enhanced vision (`ocr: "enhanced"`)                       | +3 per chart/table/scan page (remaining text pages follow 20-page tier)            |
-| CSS `parse`, selectors, actions, screenshots                  | 0 extra                                                                            |
-| Search                                                        | 2, +1 for each result read with `scrape_options`                                   |
-| Map a site                                                    | 1                                                                                  |
-| Batch or crawl                                                | 1 per page the site answers (0 for blocked or no-answer), 2 for more complex pages |
-| Brand lookup or `DESIGN.md`                                   | 5 credits, KYB audit included (0 when the page cannot be read)                     |
-| Brand batch                                                   | 5 credits, KYB audit included, per domain                                          |
-| Monitor check, the first one too                              | 1, 2 for more complex pages; +1 on a change when the monitor has a `prompt`        |
-| Monitor setup (`dry_run: true`) or initial check              | 1, 2 for more complex pages; 0 extra on 10-minute cache reuse                      |
-| Logo URL, estimates, balance, usage, stored results, webhooks | 0                                                                                  |
+| Call                                                                      | Credits                                                                            |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Scrape a page, PDF or YouTube video (with transcript), live or from cache | 1, 2 for more complex pages (picked automatically)                                 |
+| `extract` on a scrape                                                     | +4                                                                                 |
+| Long PDFs beyond 20 pages (text PDFs, up to 200 pages)                    | +1 per 20 additional pages (pages already billed by OCR excluded)                  |
+| PDF OCR (`auto` / `force`), when it runs                                  | +1 a page                                                                          |
+| PDF enhanced vision (`ocr: "enhanced"`)                                   | +3 per chart/table/scan page (remaining text pages follow 20-page tier)            |
+| CSS `parse`, selectors, actions, screenshots                              | 0 extra                                                                            |
+| Search                                                                    | 2, +1 for each result read with `scrape_options`                                   |
+| Map a site                                                                | 1                                                                                  |
+| Batch or crawl                                                            | 1 per page the site answers (0 for blocked or no-answer), 2 for more complex pages |
+| Brand lookup or `DESIGN.md`                                               | 5 credits, KYB audit included (0 when the page cannot be read)                     |
+| Brand batch                                                               | 5 credits, KYB audit included, per domain                                          |
+| Monitor check, the first one too                                          | 1, 2 for more complex pages; +1 on a change when the monitor has a `prompt`        |
+| Monitor setup (`dry_run: true`) or initial check                          | 1, 2 for more complex pages; 0 extra on 10-minute cache reuse                      |
+| Logo URL, estimates, balance, usage, stored results, webhooks             | 0                                                                                  |
 
 Blocked pages (HTTP 403 or block pages), sites that never answer, and 5xx errors cost 0 credits (the reserved hold is released); responded 404/410 pages cost 1 credit. Plans: Free 1,000 credits a month (20 requests a minute); Starter $19 a month for 15,000 credits; Growth $89 for 120,000; Scale $299 for 500,000 with Zero Data Retention. One-time packs: 10,000 credits for $20, 50,000 for $99.
 
